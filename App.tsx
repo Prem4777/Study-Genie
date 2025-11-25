@@ -1,18 +1,20 @@
 
-import React, { useState, useCallback, useEffect, useMemo } from 'react';
+import React, { useState, useCallback, useEffect, useMemo, Suspense } from 'react';
 import type { QuizResult, User, StudySession } from './types';
 import Header from './components/Header';
 import MaterialInput from './components/MaterialInput';
-import StudyTools from './components/StudyTools';
-import UserDashboard from './components/Dashboard';
-import LandingPage from './components/LandingPage';
-import Login from './components/auth/Login';
-import Signup from './components/auth/Signup';
 import * as authService from './services/authService';
 import * as dataService from './services/dataService';
 import { generateStudyAids } from './services/geminiService';
 import { supabase } from './services/supabaseClient';
 import { Spinner } from './components/ui/Spinner';
+
+// Lazy load heavy components
+const StudyTools = React.lazy(() => import('./components/StudyTools'));
+const UserDashboard = React.lazy(() => import('./components/Dashboard'));
+const LandingPage = React.lazy(() => import('./components/LandingPage'));
+const Login = React.lazy(() => import('./components/auth/Login'));
+const Signup = React.lazy(() => import('./components/auth/Signup'));
 
 export enum AppView {
   INPUT,
@@ -164,29 +166,37 @@ function App() {
   }
 
   if (!currentUser) {
+    const LoadingFallback = (
+      <div className="min-h-screen flex items-center justify-center bg-bg-light dark:bg-bg-dark">
+        <Spinner className="w-10 h-10" />
+      </div>
+    );
+
     switch (authView) {
       case 'login':
-        return <Login onSwitchToSignup={() => setAuthView('signup')} />;
+        return <Suspense fallback={LoadingFallback}><Login onSwitchToSignup={() => setAuthView('signup')} /></Suspense>;
       case 'signup':
-        return <Signup onSwitchToLogin={() => setAuthView('login')} />;
+        return <Suspense fallback={LoadingFallback}><Signup onSwitchToLogin={() => setAuthView('login')} /></Suspense>;
       case 'landing':
       default:
-        return <LandingPage onNavigate={setAuthView} />;
+        return <Suspense fallback={LoadingFallback}><LandingPage onNavigate={setAuthView} /></Suspense>;
     }
   }
 
   return (
     <div className="min-h-screen bg-bg-light dark:bg-bg-dark text-dark-gray dark:text-gray-200 font-sans">
-      <Header 
-        currentView={view} 
-        setView={setView} 
-        onReset={handleReset} 
+      <Header
+        currentView={view}
+        setView={setView}
+        onReset={handleReset}
         hasContent={!!currentSession}
         user={currentUser}
         onLogout={handleLogout}
       />
       <main className="container mx-auto px-4 py-8">
-        {renderContent()}
+        <Suspense fallback={<div className="flex items-center justify-center py-12"><Spinner className="w-10 h-10" /></div>}>
+          {renderContent()}
+        </Suspense>
       </main>
     </div>
   );
